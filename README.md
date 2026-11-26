@@ -156,6 +156,18 @@ Kratos has an HTTP SMS courier, so it can call kwtSMS directly. Files: [recipes/
 
 Kratos sends the number in E.164 (`+965...`); the body strips the `+`. kwtSMS answers an error with an HTTP 4xx status, so Kratos retries and then marks the message `abandoned` (see `kratos.log` or the admin API `/admin/courier/messages`). The password sits in your Kratos config: use a dedicated kwtSMS API user and keep the config private.
 
+## Casdoor (no relay needed)
+
+Casdoor 4.26.0 or newer can post its SMS to kwtSMS directly with the **Custom HTTP SMS** provider. Tested with Casdoor 4.31.0: the provider's SMS test and the sign-up code by phone, English and Arabic texts.
+
+1. In Casdoor open **Providers**, **Add**. Category **SMS**, type **Custom HTTP SMS**.
+2. Endpoint `https://www.kwtsms.com/API/send/`, method **POST**, content type **application/json**.
+3. Template code: your text with `%s` for the code, for example `Your verification code is %s` or `رمز التحقق: %s`.
+4. HTTP body template: paste [recipes/casdoor-body-template.json](recipes/casdoor-body-template.json) with your API username, password and Sender ID. It starts in test mode (`"test":"1"`); set `"0"` to deliver.
+5. Save, then add the provider to your application's **Providers** list.
+
+`{phoneNumberNoPlus}` gives kwtSMS the number with its country code and no `+`. kwtSMS answers an error with an HTTP 4xx status, so Casdoor shows the send as failed. The password sits in the Casdoor provider: use a dedicated kwtSMS API user.
+
 ## Express
 
 ```ts
@@ -226,6 +238,7 @@ Nothing arrives:
 - في Clerk: أوقف خيار "Delivered by Clerk" في قالب الرسالة، ثم سجّل رابط الـ webhook للحدث `sms.created`. لإرسال نص عربي استخدم الخيار `message`.
 - في Neon Auth: سجّل رابط الـ webhook للحدث `send.otp`، واستخدم `lang: "ar"` لنص عربي.
 - في Ory Kratos: لا حاجة لهذه المكتبة. أضف قناة SMS من نوع HTTP من المجلد `recipes/ory-kratos/`، وفيه نصوص عربية جاهزة للرموز.
+- في Casdoor (4.26.0 أو أحدث): مزود من نوع Custom HTTP SMS مع قالب JSON من الملف `recipes/casdoor-body-template.json`، ولا حاجة لهذه المكتبة.
 - يُقبل الرقم الكويتي من 8 أرقام، أو `+965`، أو `00965`، بالأرقام العربية أو الفارسية أو الإنجليزية، ولا تُرسل الرسائل إلى دول غير مسموحة في `allowedCountries`.
 - للدعم: https://www.kwtsms.com/support.html
 

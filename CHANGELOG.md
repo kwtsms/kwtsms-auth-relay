@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Casdoor: an HTTP body template for the Custom HTTP SMS provider that sends Casdoor SMS codes through kwtSMS directly (recipes/casdoor-body-template.json).
+- authentik: a webhook mapping for the Generic SMS provider (recipes/authentik-webhook-mapping.py).
 - Ory Kratos: an HTTP SMS courier body and Arabic SMS texts that send Kratos sign-up, sign-in and verification codes through kwtSMS directly (recipes/ory-kratos/).
 - WSO2 Identity Server and Asgardeo: a custom SMS provider handler (`kwtsms-auth-relay/wso2`) sends WSO2 SMS through kwtSMS.
 - Authgear: a Custom SMS Gateway script that sends Authgear SMS through kwtSMS directly (recipes/authgear-custom-sms.ts).
