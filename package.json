@@ -59,6 +59,16 @@
         "default": "./dist/wso2.cjs"
       }
     },
+    "./zitadel": {
+      "import": {
+        "types": "./dist/zitadel.d.ts",
+        "default": "./dist/zitadel.js"
+      },
+      "require": {
+        "types": "./dist/zitadel.d.cts",
+        "default": "./dist/zitadel.cjs"
+      }
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -80,6 +90,7 @@
     "okta",
     "wso2",
     "asgardeo",
+    "zitadel",
     "telephony-inline-hook"
   ],
   "homepage": "https://github.com/kwtsms/kwtsms-auth-relay#readme",

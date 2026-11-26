@@ -8,7 +8,7 @@
 [![CI](https://github.com/kwtsms/kwtsms-auth-relay/actions/workflows/ci.yml/badge.svg)](https://github.com/kwtsms/kwtsms-auth-relay/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-Send the SMS of [Clerk](https://clerk.com), [Neon Auth](https://neon.com/docs/auth), [Okta](https://www.okta.com) and [WSO2 Identity Server](https://wso2.com/identity-server/) through kwtSMS, the Kuwaiti SMS gateway. Your auth provider makes the code and calls a webhook; this package checks the signature and sends the text. Test mode by default.
+Send the SMS of [Clerk](https://clerk.com), [Neon Auth](https://neon.com/docs/auth), [Okta](https://www.okta.com), [WSO2 Identity Server](https://wso2.com/identity-server/) and [Zitadel](https://zitadel.com) through kwtSMS, the Kuwaiti SMS gateway. Your auth provider makes the code and calls a webhook; this package checks the signature and sends the text. Test mode by default.
 
 ## About kwtSMS
 
@@ -140,6 +140,43 @@ Put the same random value in `WSO2_SMS_SECRET` (at least 16 characters), or pass
 
 How it answers WSO2: 200 when kwtSMS accepted the message (`"test": true` in test mode, the message is queued, not delivered), 422 for a refused number or limit, 502 with the kwtSMS `ERR` code, 503 when kwtSMS did not answer, 401 for a wrong secret. Any answer other than 200 makes WSO2 report the send as failed. Defaults: no resend cooldown, `maxPerHour: 10`.
 
+## Zitadel
+
+Zitadel (v4) can post every SMS to an HTTP provider. The handler checks the `ZITADEL-Signature` header and sends the text through kwtSMS. Zitadel sends numbers with a `+`, which the kwtSMS API does not accept, so Zitadel cannot post to kwtSMS directly.
+
+1. Add the route:
+
+```ts
+// app/api/zitadel-sms/route.ts (Next.js)
+import { createZitadelHandler } from "kwtsms-auth-relay/zitadel";
+
+export const POST = createZitadelHandler({
+  signingKey: process.env.ZITADEL_SIGNING_KEY,
+  kwtsms: {
+    username: process.env.KWTSMS_USERNAME,
+    password: process.env.KWTSMS_PASSWORD,
+    senderId: process.env.KWTSMS_SENDER_ID,
+    live: process.env.KWTSMS_LIVE === "1",
+  },
+});
+```
+
+2. Add the provider with the Zitadel admin API (a token with `iam.write`), then activate it. The add call returns the `signingKey`; put it in `ZITADEL_SIGNING_KEY` (at least 8 characters) or pass `signingKey`:
+
+```bash
+curl -X POST "https://your-instance.example.com/admin/v1/sms/http" \
+  -H "Authorization: Bearer $ZITADEL_ADMIN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"endpoint": "https://your-app.example.com/api/zitadel-sms", "description": "kwtSMS"}'
+# {"details": {...}, "id": "<provider id>", "signingKey": "<save this>"}
+
+curl -X POST "https://your-instance.example.com/admin/v1/sms/<provider id>/_activate" \
+  -H "Authorization: Bearer $ZITADEL_ADMIN_TOKEN" -H "Content-Type: application/json" -d '{}'
+```
+
+Zitadel posts JSON with `contextInfo.recipientPhoneNumber` (the number) and `templateData.text` (the finished, translated text). Zitadel writes the text itself (its message texts), so `message` and `lang` are not used here. Every post is signed: `ZITADEL-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256 of "<t>.<body>">`. A wrong, missing or stale (over 5 minutes) signature answers 401 and nothing is sent.
+
+How it answers Zitadel: 200 when kwtSMS accepted the message (`"test": true` in test mode, the message is queued, not delivered), 200 with `"status": "failed"` and the `ERR` code when kwtSMS refused it, 200 for a refused number or a repeated post, 503 only when kwtSMS could not be reached (Zitadel then retries), 401 for a bad signature. Zitadel waits 5 seconds. Defaults: no resend cooldown, `maxPerHour: 10`. Start in test mode, then set `live: true` with your own Sender ID.
+
 ## Authgear (no relay needed)
 
 Authgear's Custom SMS Gateway (enterprise plan) runs your own script, so it can call kwtSMS directly. Paste [recipes/authgear-custom-sms.ts](recipes/authgear-custom-sms.ts) into **Advanced, Custom SMS Gateway, Custom JS/TS**, set your API username, password and Sender ID, and click **Test**. It starts in test mode; set `TEST_MODE = false` to deliver. kwtSMS errors map to Authgear's answer codes (`authentication_failed`, `invalid_phone_number`, `rate_limited`, `delivery_rejected`) with the `ERR` code shown in the Authgear Portal.
@@ -237,6 +274,7 @@ Nothing arrives:
 - في الوضع الفعلي يلزم اسم المرسل الخاص بحسابك، ولا يُقبل اسم المرسل التجريبي `KWT-SMS`.
 - في Clerk: أوقف خيار "Delivered by Clerk" في قالب الرسالة، ثم سجّل رابط الـ webhook للحدث `sms.created`. لإرسال نص عربي استخدم الخيار `message`.
 - في Neon Auth: سجّل رابط الـ webhook للحدث `send.otp`، واستخدم `lang: "ar"` لنص عربي.
+- في Zitadel (الإصدار 4): أضف مزود SMS من نوع HTTP عبر واجهة الإدارة `/admin/v1/sms/http` وفعّله، وضع قيمة `signingKey` التي يعيدها Zitadel في `ZITADEL_SIGNING_KEY`، والمكتبة تتحقق من توقيع `ZITADEL-Signature` ثم ترسل الرسالة.
 - في Ory Kratos: لا حاجة لهذه المكتبة. أضف قناة SMS من نوع HTTP من المجلد `recipes/ory-kratos/`، وفيه نصوص عربية جاهزة للرموز.
 - في Casdoor (4.26.0 أو أحدث): مزود من نوع Custom HTTP SMS مع قالب JSON من الملف `recipes/casdoor-body-template.json`، ولا حاجة لهذه المكتبة.
 - يُقبل الرقم الكويتي من 8 أرقام، أو `+965`، أو `00965`، بالأرقام العربية أو الفارسية أو الإنجليزية، ولا تُرسل الرسائل إلى دول غير مسموحة في `allowedCountries`.
