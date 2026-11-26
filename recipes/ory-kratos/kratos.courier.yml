@@ -1,0 +1,14 @@
+# kwtSMS for Ory Kratos: add this to kratos.yml (self-hosted) or to the identity config (Ory Network).
+# BODY: the output of   base64 -w0 body.jsonnet   (macOS: base64 -i body.jsonnet | tr -d '\n')
+courier:
+  # Optional: Arabic (or your own) SMS texts. Remove this line to keep the Kratos default English texts.
+  template_override_path: /etc/config/kratos/templates
+  channels:
+    - id: sms
+      type: http
+      request_config:
+        url: https://www.kwtsms.com/API/send/
+        method: POST
+        body: base64://BODY
+        headers:
+          Content-Type: application/json

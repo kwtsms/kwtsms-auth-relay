@@ -144,6 +144,18 @@ How it answers WSO2: 200 when kwtSMS accepted the message (`"test": true` in tes
 
 Authgear's Custom SMS Gateway (enterprise plan) runs your own script, so it can call kwtSMS directly. Paste [recipes/authgear-custom-sms.ts](recipes/authgear-custom-sms.ts) into **Advanced, Custom SMS Gateway, Custom JS/TS**, set your API username, password and Sender ID, and click **Test**. It starts in test mode; set `TEST_MODE = false` to deliver. kwtSMS errors map to Authgear's answer codes (`authentication_failed`, `invalid_phone_number`, `rate_limited`, `delivery_rejected`) with the `ERR` code shown in the Authgear Portal.
 
+## Ory Kratos (no relay needed)
+
+Kratos has an HTTP SMS courier, so it can call kwtSMS directly. Files: [recipes/ory-kratos/](recipes/ory-kratos/). Tested with Kratos v26.2.0 (self-hosted): sign-up and sign-in codes by SMS, English and Arabic texts.
+
+1. Edit [body.jsonnet](recipes/ory-kratos/body.jsonnet): your API username, password and Sender ID. It starts in test mode (`test: '1'`); set `'0'` to deliver.
+2. Encode it: `base64 -w0 body.jsonnet` (macOS: `base64 -i body.jsonnet | tr -d '\n'`).
+3. Add the `sms` channel from [kratos.courier.yml](recipes/ory-kratos/kratos.courier.yml) to your `kratos.yml`, with `base64://` and the encoded text as `body`. On Ory Network, put the same channel in the identity config (`ory update identity-config`).
+4. In the identity schema, mark the phone trait for SMS codes, for example `"credentials": {"code": {"identifier": true, "via": "sms"}}` and `"verification": {"via": "sms"}`, and enable the `code` method.
+5. Arabic texts (self-hosted): copy [templates/](recipes/ory-kratos/templates/) next to your config and set `courier.template_override_path` to it. On Ory Network, set the texts in `courier.templates` instead.
+
+Kratos sends the number in E.164 (`+965...`); the body strips the `+`. kwtSMS answers an error with an HTTP 4xx status, so Kratos retries and then marks the message `abandoned` (see `kratos.log` or the admin API `/admin/courier/messages`). The password sits in your Kratos config: use a dedicated kwtSMS API user and keep the config private.
+
 ## Express
 
 ```ts
@@ -213,6 +225,7 @@ Nothing arrives:
 - في الوضع الفعلي يلزم اسم المرسل الخاص بحسابك، ولا يُقبل اسم المرسل التجريبي `KWT-SMS`.
 - في Clerk: أوقف خيار "Delivered by Clerk" في قالب الرسالة، ثم سجّل رابط الـ webhook للحدث `sms.created`. لإرسال نص عربي استخدم الخيار `message`.
 - في Neon Auth: سجّل رابط الـ webhook للحدث `send.otp`، واستخدم `lang: "ar"` لنص عربي.
+- في Ory Kratos: لا حاجة لهذه المكتبة. أضف قناة SMS من نوع HTTP من المجلد `recipes/ory-kratos/`، وفيه نصوص عربية جاهزة للرموز.
 - يُقبل الرقم الكويتي من 8 أرقام، أو `+965`، أو `00965`، بالأرقام العربية أو الفارسية أو الإنجليزية، ولا تُرسل الرسائل إلى دول غير مسموحة في `allowedCountries`.
 - للدعم: https://www.kwtsms.com/support.html
 
