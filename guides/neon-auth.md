@@ -13,7 +13,7 @@ Developers who use Neon Auth and want phone sign-in codes to go out through thei
 ## What you need
 
 - A Neon account. The free plan is enough.
-- A kwtSMS account with the API enabled. Open one free at https://www.kwtsms.com/cportal/signup/ . You need your **API username** and **API password** (not your mobile number). See https://www.kwtsms.com/api-documentation.html
+- A kwtSMS account with the API enabled. Open one free at https://www.kwtsms.com/cportal/signup/?utm_source=auth-relay&utm_medium=readme&utm_campaign=integrations . You need your **API username** and **API password** (not your mobile number). See https://www.kwtsms.com/api-documentation.html
 - A Next.js app, or any Node 18+ server that can receive an HTTPS POST. Node 20+ is recommended.
 - A public HTTPS address for your route. Neon rejects `localhost`, private IPs, raw IP addresses and plain `http://`. For local testing use a tunnel such as `cloudflared` or `ngrok`.
 
