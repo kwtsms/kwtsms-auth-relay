@@ -166,6 +166,18 @@ export function createRelay(options: RelayOptions): Relay {
     return built;
   }
 
+  const queues = new Map<string, Promise<unknown>>();
+  /** Runs fn after every earlier fn for the same key (this process only). */
+  function locked<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    const run = (queues.get(key) ?? Promise.resolve()).then(fn, fn);
+    const tail = run.catch(() => undefined);
+    queues.set(key, tail);
+    void tail.then(() => {
+      if (queues.get(key) === tail) queues.delete(key);
+    });
+    return run;
+  }
+
   async function del(key: string): Promise<void> {
     if (store.delete) await store.delete(key);
     else await store.set(key, "", 1);
@@ -187,34 +199,31 @@ export function createRelay(options: RelayOptions): Relay {
     if (!message.trim()) return { status: "refused", reason: "EMPTY_MESSAGE" };
     const masked = maskPhone(p.digits);
 
-    // dedupe: claim the event id first so a concurrent vendor retry is a duplicate
     const evKey = input.eventKey ? `ev:${input.eventKey}` : undefined;
-    if (evKey) {
-      if (await store.get(evKey)) return { status: "duplicate" };
-      await store.set(evKey, "1", 600);
-    }
     const cdKey = `cd:${p.digits}`;
     const capKey = `cap:${p.digits}:${Math.floor(Date.now() / 3_600_000)}`;
-    let capCount = 0;
-    const rollback = async (): Promise<void> => {
-      if (evKey) await del(evKey);
-      if (cooldown > 0) await del(cdKey);
-      if (maxPerHour > 0) await store.set(capKey, String(Math.max(0, capCount - 1)), 3600);
-    };
-    if (cooldown > 0 && (await store.get(cdKey))) {
-      if (evKey) await del(evKey);
-      return { status: "refused", reason: "COOLDOWN" };
-    }
-    if (maxPerHour > 0) {
-      capCount = Number(await store.get(capKey)) || 0;
-      if (capCount >= maxPerHour) {
-        if (evKey) await del(evKey);
-        return { status: "refused", reason: "RATE_LIMIT" };
+    // One request at a time checks and takes the slot, so parallel requests for a number cannot all pass.
+    const refused = await locked(p.digits, async (): Promise<RelayResult | undefined> => {
+      if (evKey && (await store.get(evKey))) return { status: "duplicate" };
+      if (cooldown > 0 && (await store.get(cdKey))) return { status: "refused", reason: "COOLDOWN" };
+      if (maxPerHour > 0) {
+        const count = Number(await store.get(capKey)) || 0;
+        if (count >= maxPerHour) return { status: "refused", reason: "RATE_LIMIT" };
+        await store.set(capKey, String(count + 1), 3600);
       }
-      capCount += 1;
-      await store.set(capKey, String(capCount), 3600);
-    }
-    if (cooldown > 0) await store.set(cdKey, "1", cooldown);
+      if (evKey) await store.set(evKey, "1", 600);
+      if (cooldown > 0) await store.set(cdKey, "1", cooldown);
+      return undefined;
+    });
+    if (refused) return refused;
+    const rollback = (): Promise<void> =>
+      locked(p.digits, async () => {
+        if (evKey) await del(evKey);
+        if (cooldown > 0) await del(cdKey);
+        if (maxPerHour > 0) {
+          await store.set(capKey, String(Math.max(0, (Number(await store.get(capKey)) || 0) - 1)), 3600);
+        }
+      });
 
     let res: SendOutcome;
     try {

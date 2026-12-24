@@ -59,6 +59,23 @@ describe("limits", () => {
     expect(await r.send({ phone: "96551234567", message: "b" })).toEqual({ status: "refused", reason: "COOLDOWN" });
     expect(sent).toHaveLength(1);
   });
+  it("parallel requests for one number send one message", async () => {
+    const { r, sent } = relay();
+    const all = await Promise.all(Array.from({ length: 10 }, () => r.send({ phone: "+96551234567", message: "x" })));
+    expect(sent).toHaveLength(1);
+    expect(all.filter((x) => x.status === "sent")).toHaveLength(1);
+  });
+  it("parallel requests cannot pass the hourly cap", async () => {
+    const { r, sent } = relay({ cooldownSeconds: 0, maxPerHour: 3 });
+    await Promise.all(Array.from({ length: 10 }, () => r.send({ phone: "+96551234567", message: "x" })));
+    expect(sent).toHaveLength(3);
+  });
+  it("the same event delivered in parallel is sent once", async () => {
+    const { r, sent } = relay({ cooldownSeconds: 0, maxPerHour: 0 });
+    const all = await Promise.all(Array.from({ length: 5 }, () => r.send({ phone: "+96551234567", message: "x", eventKey: "e1" })));
+    expect(sent).toHaveLength(1);
+    expect(all.filter((x) => x.status === "duplicate")).toHaveLength(4);
+  });
   it("a custom store is used for dedupe", async () => {
     const store = memoryStore();
     const f = fake();
