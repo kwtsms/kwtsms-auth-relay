@@ -84,6 +84,86 @@ describe("limits", () => {
     expect((await a.send({ phone: "96551234567", message: "a", eventKey: "e1" })).status).toBe("sent");
     expect((await b.send({ phone: "96551234567", message: "a", eventKey: "e1" })).status).toBe("duplicate");
   });
+  /** Answers late, like a store on the network. */
+  function sharedStore() {
+    const m = memoryStore();
+    const wait = () => new Promise((r) => setTimeout(r, Math.random() * 5));
+    return {
+      get: async (k: string) => (await wait(), m.get(k)),
+      set: async (k: string, v: string, ttl: number) => (await wait(), m.set(k, v, ttl)),
+      delete: async (k: string) => (await wait(), m.delete!(k)),
+      add: async (k: string, ttl: number) => (await wait(), m.add!(k, ttl)),
+    };
+  }
+  const burst = async (extra: object, eventKey?: string) => {
+    const f = fake();
+    const store = sharedStore();
+    const servers = [1, 2, 3].map(() => createRelay({ kwtsms: { client: f.client }, store, ...extra }));
+    await Promise.all(Array.from({ length: 30 }, (_, i) => servers[i % 3].send({ phone: "+96551234567", message: "x", eventKey })));
+    return f.sent.length;
+  };
+  it("several servers with one store keep the cooldown, the cap and the dedupe", async () => {
+    expect(await burst({})).toBe(1);
+    expect(await burst({ cooldownSeconds: 0, maxPerHour: 4 })).toBe(4);
+    expect(await burst({ cooldownSeconds: 0, maxPerHour: 0 }, "e1")).toBe(1);
+  });
+  it("a store without add still limits inside one process", async () => {
+    const { get, set } = sharedStore();
+    const { r, sent } = relay({ store: { get, set }, cooldownSeconds: 0, maxPerHour: 3 });
+    await Promise.all(Array.from({ length: 10 }, () => r.send({ phone: "+96551234567", message: "x" })));
+    expect(sent).toHaveLength(3);
+  });
+  it("a broken store stops the send and does not show its error", async () => {
+    const onError = vi.fn();
+    const bad = () => Promise.reject(new Error("SET cd:96551234567"));
+    const { r, sent } = relay({ store: { get: bad, set: bad, add: bad }, onError });
+    expect(await r.send({ phone: "+96551234567", message: "x", eventKey: "e1" })).toEqual({ status: "not_sent" });
+    expect(sent).toHaveLength(0);
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ code: "STORE_FAILED" }));
+    expect(JSON.stringify(onError.mock.calls)).not.toContain("96551234567");
+  });
+  it("a refusal frees the event id, a request that never left frees everything", async () => {
+    let n = 0;
+    const f = fake(async () => (++n === 1 ? { result: "ERROR", code: "NOT_SENT" } : { result: "OK" }));
+    const r = createRelay({ kwtsms: { client: f.client }, maxPerHour: 1 });
+    const send = (eventKey: string) => r.send({ phone: "+96551234567", message: "x", eventKey });
+    expect((await send("a")).status).toBe("not_sent");
+    expect((await send("a")).status).toBe("sent");
+    expect(await send("b")).toEqual({ status: "refused", reason: "COOLDOWN" });
+    expect(await send("b")).toEqual({ status: "refused", reason: "COOLDOWN" });
+    expect((await send("a")).status).toBe("duplicate");
+  });
+  it("a send older than one hour leaves the cap", async () => {
+    vi.useFakeTimers();
+    try {
+      const { r, sent } = relay({ maxPerHour: 2 });
+      for (let i = 0; i < 4; i++) {
+        await r.send({ phone: "+96551234567", message: "x" });
+        vi.advanceTimersByTime(40 * 60 * 1000);
+      }
+      expect(sent).toHaveLength(4);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("limits that are not a number are refused at construction", () => {
+    for (const k of ["cooldownSeconds", "maxPerHour", "sendTimeoutMs"]) {
+      for (const bad of [NaN, Infinity, -1]) expect(() => relay({ [k]: bad })).toThrow(k);
+    }
+  });
+  it("an async onError that rejects does not leave an unhandled rejection", async () => {
+    const seen = vi.fn();
+    process.on("unhandledRejection", seen);
+    try {
+      const f = fake({ result: "ERROR", code: "ERR010" });
+      const r = createRelay({ kwtsms: { client: f.client }, onError: async () => Promise.reject(new Error("hook")) });
+      expect((await r.send({ phone: "+96551234567", message: "x" })).status).toBe("failed");
+      await new Promise((ok) => setTimeout(ok, 20));
+      expect(seen).not.toHaveBeenCalled();
+    } finally {
+      process.off("unhandledRejection", seen);
+    }
+  });
   it("a hung kwtSMS call is answered as sent-unknown (failed TIMEOUT), not 503", async () => {
     const hung = { send: () => new Promise<never>(() => {}) };
     const r = createRelay({ kwtsms: { client: hung }, sendTimeoutMs: 20 });
