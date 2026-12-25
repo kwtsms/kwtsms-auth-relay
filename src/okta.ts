@@ -1,8 +1,5 @@
 /*
 FILE:      src/okta.ts
-CREATED:   2026-11-16 20:45 +03
-TASK:      job 60, int-okta (Boss Telegram 975: Okta, approved with the Twilio gap list)
-AUTHOR:    M Alhassoun
 WHAT:      Okta Telephony Inline Hook handler: Okta posts the user's phone number and the one-time code, the handler
            sends the SMS through kwtSMS and answers with the com.okta.telephony.action command Okta expects.
 WHY:       Okta orgs in Kuwait can send their sign-in codes from their own kwtSMS account and Sender ID. Any answer

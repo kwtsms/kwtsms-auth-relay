@@ -1,8 +1,5 @@
 /*
 FILE:      src/clerk.ts
-CREATED:   2026-11-16 01:52 +03
-TASK:      int-clerk int-neon
-AUTHOR:    M Alhassoun
 WHAT:      createClerkHandler(): Web-standard (Request) => Response handler for Clerk's sms.created webhook, sending the SMS through kwtSMS.
 WHY:       With "Delivered by Clerk" off, Clerk expects the app to send the SMS. The Svix signature is checked first; nothing is sent for an unsigned or stale request.
 */

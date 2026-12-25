@@ -1,4 +1,4 @@
-# 2026-11-16 01:52 +03: CI: lint, types, tests, build on Node 20/22/24; weekly run. int-clerk int-neon
+# CI: lint, types, tests, build on Node 20/22/24/26; weekly run.
 name: CI
 on:
   push:
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [20, 22, 24]
+        node: [20, 22, 24, 26]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

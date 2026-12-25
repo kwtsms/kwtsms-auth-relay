@@ -1,8 +1,5 @@
 /*
 FILE:      examples/cloudflare-worker.ts
-CREATED:   2026-11-16 01:52 +03
-TASK:      int-clerk int-neon
-AUTHOR:    M Alhassoun
 WHAT:      Cloudflare Worker serving both webhooks: /clerk and /neon.
 WHY:       Workers have no shared memory between requests; pass a KV-backed store so dedupe, cooldown and the hourly cap hold.
 */

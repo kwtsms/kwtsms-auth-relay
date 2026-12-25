@@ -1,8 +1,5 @@
 /*
 FILE:      src/neon.ts
-CREATED:   2026-11-16 01:52 +03
-TASK:      int-clerk int-neon
-AUTHOR:    M Alhassoun
 WHAT:      createNeonHandler(): Web-standard (Request) => Response handler for Neon Auth's send.otp webhook, sending the code through kwtSMS.
 WHY:       Neon Auth hands the OTP to the app to deliver. The Ed25519 detached JWS is verified against the project's JWKS before anything is sent; the key set is cached and refetched at most once per 10 minutes.
 */

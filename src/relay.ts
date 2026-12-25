@@ -1,8 +1,5 @@
 /*
 FILE:      src/relay.ts
-CREATED:   2026-11-16 01:52 +03
-TASK:      int-clerk int-neon
-AUTHOR:    M Alhassoun
 WHAT:      Shared send path for the Clerk and Neon handlers: options, store, number checks, dedupe, cooldown, hourly cap, kwtSMS call, outcome.
 WHY:       Both providers must behave the same on the same input: test mode by default, allowlist before any send, one send per event id, and logs that never hold the code or the full number.
 */
@@ -14,7 +11,7 @@ export interface SendOutcome {
   result: string;
   code?: string;
   description?: string;
-  /** kwtSMS msg-id on OK. 2026-11-16 20:40 +03: added for the Okta transactionId, job 60 int-okta */
+  /** kwtSMS msg-id on OK, for the Okta transactionId */
   msgId?: string;
 }
 
@@ -31,6 +28,11 @@ export interface Store {
   get(key: string): string | undefined | Promise<string | undefined>;
   set(key: string, value: string, ttlSeconds: number): void | Promise<void>;
   delete?(key: string): void | Promise<void>;
+  /**
+   * Takes the key for ttlSeconds and answers true, or answers false when it is already taken, in one atomic step
+   * (Redis: SET key 1 EX ttl NX). Without it, parallel requests on several servers can pass the limits.
+   */
+  add?(key: string, ttlSeconds: number): boolean | Promise<boolean>;
 }
 
 export interface KwtsmsConfig {
@@ -63,7 +65,7 @@ export interface RelayOptions {
 }
 
 export type RelayResult =
-  | { status: "sent"; msgId?: string } // 2026-11-16 20:40 +03: msgId for Okta, job 60
+  | { status: "sent"; msgId?: string } // msgId for Okta
   | { status: "failed"; code?: string }
   | { status: "duplicate" }
   | { status: "refused"; reason: "INVALID_PHONE" | "COUNTRY_NOT_ALLOWED" | "COOLDOWN" | "RATE_LIMIT" | "EMPTY_MESSAGE" }
@@ -95,7 +97,19 @@ export function memoryStore(): Store {
     delete(key) {
       m.delete(key);
     },
+    add(key, ttl) {
+      if ((m.get(key)?.exp ?? 0) > Date.now()) return false;
+      this.set(key, "1", ttl);
+      return true;
+    },
   };
+}
+
+/** A limit read from an unset variable is NaN and would switch the limit off without a word. */
+function limit(name: string, value: number | undefined, fallback: number): number {
+  const n = value ?? fallback;
+  if (typeof n !== "number" || !Number.isFinite(n) || n < 0) throw new Error(`${TAG} ${name} must be a number, 0 or more`);
+  return Math.ceil(n);
 }
 
 /** Replaces {name} with vars[name]; unknown names become an empty string. */
@@ -109,7 +123,7 @@ export function fillTemplate(tpl: string, vars: Record<string, unknown>): string
 export interface Relay {
   send(input: { phone: string; message: string; eventKey?: string }): Promise<RelayResult>;
   appName: string;
-  /** 2026-11-16 20:40 +03: true = kwtSMS live mode (Okta reports test mode as an error), job 60 */
+  /** true = kwtSMS live mode (Okta reports test mode as an error) */
   live: boolean;
 }
 
@@ -119,9 +133,9 @@ export function createRelay(options: RelayOptions): Relay {
   const senderId = cfg.senderId ?? DEFAULT_SENDER;
   const customAllow = options.allowedCountries !== undefined;
   const allowed = options.allowedCountries ?? ["965"];
-  const cooldown = Math.max(0, options.cooldownSeconds ?? 60);
-  const maxPerHour = Math.max(0, options.maxPerHour ?? 5);
-  const timeoutMs = Math.max(1, options.sendTimeoutMs ?? 4000);
+  const cooldown = limit("cooldownSeconds", options.cooldownSeconds, 60);
+  const maxPerHour = limit("maxPerHour", options.maxPerHour, 5);
+  const timeoutMs = Math.max(1, limit("sendTimeoutMs", options.sendTimeoutMs, 4000));
   const store = options.store ?? memoryStore();
   const appName = options.appName ?? "App";
 
@@ -158,12 +172,34 @@ export function createRelay(options: RelayOptions): Relay {
         if (r.result !== "OK" && r.code === "NETWORK" && NOT_SENT_RE.test(desc)) {
           return { result: "ERROR", code: "NOT_SENT", description: desc };
         }
-        // 2026-11-16 20:40 +03: pass msg-id through (Okta transactionId), job 60 int-okta
+        // pass msg-id through (Okta transactionId)
         const id = (r as Record<string, unknown>)["msg-id"];
         return { result: r.result, code: r.code, description: r.description, msgId: id == null ? undefined : String(id) };
       },
     };
     return built;
+  }
+
+  const queues = new Map<string, Promise<unknown>>();
+  /** Runs fn after every earlier fn for the same key (this process only). */
+  function locked<T>(key: string, fn: () => Promise<T>): Promise<T> {
+    const run = (queues.get(key) ?? Promise.resolve()).then(fn, fn);
+    const tail = run.catch(() => undefined);
+    queues.set(key, tail);
+    void tail.then(() => {
+      if (queues.get(key) === tail) queues.delete(key);
+    });
+    return run;
+  }
+
+  /** One step on a store with add; else read then write, safe in this process only. */
+  async function take(key: string, ttl: number): Promise<boolean> {
+    if (store.add) return store.add(key, ttl);
+    return locked(key, async () => {
+      if (await store.get(key)) return false;
+      await store.set(key, "1", ttl);
+      return true;
+    });
   }
 
   async function del(key: string): Promise<void> {
@@ -173,10 +209,12 @@ export function createRelay(options: RelayOptions): Relay {
 
   function report(info: { code?: string; description?: string; phone: string }): void {
     console.error(`${TAG} send failed: ${info.code ?? "NO_CODE"} for ${info.phone}`);
+    // a broken hook, also an async one, must not break the webhook answer
     try {
-      options.onError?.(info);
+      const hook: unknown = options.onError?.(info);
+      if (hook instanceof Promise) hook.catch(() => undefined);
     } catch {
-      // a broken hook must not break the webhook answer
+      // ignored on purpose
     }
   }
 
@@ -187,34 +225,46 @@ export function createRelay(options: RelayOptions): Relay {
     if (!message.trim()) return { status: "refused", reason: "EMPTY_MESSAGE" };
     const masked = maskPhone(p.digits);
 
-    // dedupe: claim the event id first so a concurrent vendor retry is a duplicate
     const evKey = input.eventKey ? `ev:${input.eventKey}` : undefined;
-    if (evKey) {
-      if (await store.get(evKey)) return { status: "duplicate" };
-      await store.set(evKey, "1", 600);
-    }
-    const cdKey = `cd:${p.digits}`;
-    const capKey = `cap:${p.digits}:${Math.floor(Date.now() / 3_600_000)}`;
-    let capCount = 0;
-    const rollback = async (): Promise<void> => {
-      if (evKey) await del(evKey);
-      if (cooldown > 0) await del(cdKey);
-      if (maxPerHour > 0) await store.set(capKey, String(Math.max(0, capCount - 1)), 3600);
+    const taken: Array<{ key: string; until: number }> = [];
+    const claim = async (key: string, ttl: number): Promise<boolean> => {
+      const until = Date.now() + ttl * 1000;
+      if (!(await take(key, ttl))) return false;
+      taken.push({ key, until });
+      return true;
     };
-    if (cooldown > 0 && (await store.get(cdKey))) {
-      if (evKey) await del(evKey);
-      return { status: "refused", reason: "COOLDOWN" };
-    }
-    if (maxPerHour > 0) {
-      capCount = Number(await store.get(capKey)) || 0;
-      if (capCount >= maxPerHour) {
-        if (evKey) await del(evKey);
-        return { status: "refused", reason: "RATE_LIMIT" };
+    /** Frees what this request took. Not a key that ended: it can belong to a newer request. */
+    const rollback = async (): Promise<void> => {
+      for (const { key, until } of taken) {
+        if (Date.now() >= until) continue;
+        try {
+          await del(key);
+        } catch {
+          // it ends by itself
+        }
       }
-      capCount += 1;
-      await store.set(capKey, String(capCount), 3600);
+    };
+    /** One key for each allowed send, each for one hour. */
+    const claimHourSlot = async (): Promise<boolean> => {
+      if (maxPerHour === 0) return true;
+      for (let i = 0; i < maxPerHour; i++) if (await claim(`cap:${p.digits}:${i}`, 3600)) return true;
+      return false;
+    };
+    try {
+      if (evKey && !(await claim(evKey, 600))) return { status: "duplicate" };
+      let reason: "COOLDOWN" | "RATE_LIMIT" | undefined;
+      if (cooldown > 0 && !(await claim(`cd:${p.digits}`, cooldown))) reason = "COOLDOWN";
+      else if (!(await claimHourSlot())) reason = "RATE_LIMIT";
+      if (reason) {
+        await rollback();
+        return { status: "refused", reason };
+      }
+    } catch {
+      // Without limits nothing is sent. The store's own error can hold the key, which has the number: not forwarded.
+      await rollback();
+      report({ code: "STORE_FAILED", phone: masked });
+      return { status: "not_sent" };
     }
-    if (cooldown > 0) await store.set(cdKey, "1", cooldown);
 
     let res: SendOutcome;
     try {

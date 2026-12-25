@@ -1,8 +1,5 @@
 /*
 FILE:      src/express.ts
-CREATED:   2026-11-16 01:52 +03
-TASK:      int-clerk int-neon
-AUTHOR:    M Alhassoun
 WHAT:      toExpress(handler): wraps a (Request) => Response handler as an Express/Connect (req, res) handler.
 WHY:       Signatures cover the exact raw bytes, so the body must not be parsed first; this reads the raw body (or uses express.raw()) and answers with the handler's status and body.
 */
