@@ -1,8 +1,5 @@
 /*
 FILE:      src/relay.ts
-CREATED:   2026-11-16 01:52 +03
-TASK:      int-clerk int-neon
-AUTHOR:    M Alhassoun
 WHAT:      Shared send path for the Clerk and Neon handlers: options, store, number checks, dedupe, cooldown, hourly cap, kwtSMS call, outcome.
 WHY:       Both providers must behave the same on the same input: test mode by default, allowlist before any send, one send per event id, and logs that never hold the code or the full number.
 */
@@ -14,7 +11,7 @@ export interface SendOutcome {
   result: string;
   code?: string;
   description?: string;
-  /** kwtSMS msg-id on OK. 2026-11-16 20:40 +03: added for the Okta transactionId, job 60 int-okta */
+  /** kwtSMS msg-id on OK, for the Okta transactionId */
   msgId?: string;
 }
 
@@ -68,7 +65,7 @@ export interface RelayOptions {
 }
 
 export type RelayResult =
-  | { status: "sent"; msgId?: string } // 2026-11-16 20:40 +03: msgId for Okta, job 60
+  | { status: "sent"; msgId?: string } // msgId for Okta
   | { status: "failed"; code?: string }
   | { status: "duplicate" }
   | { status: "refused"; reason: "INVALID_PHONE" | "COUNTRY_NOT_ALLOWED" | "COOLDOWN" | "RATE_LIMIT" | "EMPTY_MESSAGE" }
@@ -126,7 +123,7 @@ export function fillTemplate(tpl: string, vars: Record<string, unknown>): string
 export interface Relay {
   send(input: { phone: string; message: string; eventKey?: string }): Promise<RelayResult>;
   appName: string;
-  /** 2026-11-16 20:40 +03: true = kwtSMS live mode (Okta reports test mode as an error), job 60 */
+  /** true = kwtSMS live mode (Okta reports test mode as an error) */
   live: boolean;
 }
 
@@ -175,7 +172,7 @@ export function createRelay(options: RelayOptions): Relay {
         if (r.result !== "OK" && r.code === "NETWORK" && NOT_SENT_RE.test(desc)) {
           return { result: "ERROR", code: "NOT_SENT", description: desc };
         }
-        // 2026-11-16 20:40 +03: pass msg-id through (Okta transactionId), job 60 int-okta
+        // pass msg-id through (Okta transactionId)
         const id = (r as Record<string, unknown>)["msg-id"];
         return { result: r.result, code: r.code, description: r.description, msgId: id == null ? undefined : String(id) };
       },

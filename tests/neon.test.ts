@@ -1,8 +1,5 @@
 /*
 FILE:      tests/neon.test.ts
-CREATED:   2026-11-16 01:52 +03
-TASK:      int-clerk int-neon
-AUTHOR:    M Alhassoun
 WHAT:      Neon handler tests: Ed25519 detached JWS, stale timestamp, JWKS refetch limit, dedupe, delivery_preference, Arabic text, 503 rule.
 WHY:       The signature path is the security boundary; fixtures are signed with a key pair generated in the test, no network.
 */

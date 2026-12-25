@@ -1,8 +1,5 @@
 /*
 FILE:      tests/relay.test.ts
-CREATED:   2026-11-16 01:52 +03
-TASK:      int-clerk int-neon
-AUTHOR:    M Alhassoun
 WHAT:      Shared send path tests: test-mode warning, live-mode checks, allowlist, cooldown, hourly cap, store, timeout, express adapter.
 WHY:       These rules protect credits and the user's number; they must behave the same for Clerk and Neon.
 */

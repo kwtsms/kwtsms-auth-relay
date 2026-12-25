@@ -1,8 +1,5 @@
 /*
 FILE:      tests/wso2.test.ts
-CREATED:   2026-11-16 22:01 +03
-TASK:      job 63, int-grafana (WSO2 recipe)
-AUTHOR:    M Alhassoun
 WHAT:      WSO2 custom SMS provider handler tests: header secret, the exact JSON WSO2 builds from the documented
            template (+ prefix), retries, refusals and kwtSMS errors answer non-2xx, no code in logs.
 WHY:       WSO2 shows a send failure only when the provider answers non-2xx; a wrong 200 leaves the user waiting.

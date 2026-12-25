@@ -1,8 +1,5 @@
 /*
 FILE:      src/digits.ts
-CREATED:   2026-11-16 01:50 +03
-TASK:      int-clerk int-neon
-AUTHOR:    M Alhassoun
 WHAT:      synced from kwtsms-better-auth src/digits.ts 2026-11-16 (copy, do not edit here; change it there and re-sync)
            Arabic-Indic and Persian digits to ASCII.
 WHY:       Users type phone numbers in either digit set; the gateway needs ASCII digits.

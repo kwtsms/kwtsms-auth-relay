@@ -1,8 +1,5 @@
 /*
 FILE:      tests/clerk.test.ts
-CREATED:   2026-11-16 01:52 +03
-TASK:      int-clerk int-neon
-AUTHOR:    M Alhassoun
 WHAT:      Clerk handler tests: Svix signature, stale timestamp, skips, dedupe, custom Arabic message, 503 rule, 200 on kwtSMS ERR.
 WHY:       Every response rule in the design is pinned with signed fixtures and a fake client (no network, no credentials).
 */

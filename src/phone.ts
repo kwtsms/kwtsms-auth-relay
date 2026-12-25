@@ -1,8 +1,5 @@
 /*
 FILE:      src/phone.ts
-CREATED:   2026-11-16 01:50 +03
-TASK:      int-clerk int-neon
-AUTHOR:    M Alhassoun
 WHAT:      synced from kwtsms-better-auth src/phone.ts 2026-11-16 (copy, do not edit here; change it there and re-sync)
            Normalizes phone input (Arabic/Persian digits, + and 00, 8-digit Kuwait local) and applies the country allowlist.
 WHY:       Non-allowed countries must be refused before any code is made or SMS is queued.

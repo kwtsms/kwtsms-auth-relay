@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-11
+
 - Zitadel: an HTTP SMS provider handler (`kwtsms-auth-relay/zitadel`) checks the `ZITADEL-Signature` header and sends Zitadel SMS codes through kwtSMS.
 - Casdoor: an HTTP body template for the Custom HTTP SMS provider that sends Casdoor SMS codes through kwtSMS directly (recipes/casdoor-body-template.json).
 - authentik: a webhook mapping for the Generic SMS provider (recipes/authentik-webhook-mapping.py).
