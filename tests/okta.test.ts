@@ -1,8 +1,5 @@
 /*
 FILE:      tests/okta.test.ts
-CREATED:   2026-11-16 20:55 +03
-TASK:      job 60, int-okta
-AUTHOR:    M Alhassoun
 WHAT:      Okta telephony hook tests: header secret, SMS vs voice, test mode answers an error (Okta falls back),
            live answers SUCCESSFUL with the msg-id, retries, refusals, Arabic from locale, no code in logs.
 WHY:       A wrong answer either locks users out (SUCCESSFUL without a delivered SMS) or sends two codes; both cases

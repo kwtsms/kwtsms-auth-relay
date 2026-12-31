@@ -231,7 +231,7 @@ Sender ID: a private Sender ID is what recipients see as the sender. Register yo
 | `allowedCountries` | `["965"]` | Country codes allowed to receive SMS; others are refused before any send |
 | `cooldownSeconds` | `60` | Per-number resend cooldown, `0` disables |
 | `maxPerHour` | `5` | Per-number cap per hour, `0` disables |
-| `store` | in-memory | `{ get, set(key, value, ttlSeconds), delete? }` for dedupe, cooldown and caps |
+| `store` | in-memory | `{ get, set(key, value, ttlSeconds), delete?, add? }` for dedupe, cooldown and caps; give `add` when you run several servers |
 | `sendTimeoutMs` | `4000` | Stop waiting for kwtSMS (Neon's own timeout is 5 s by default) |
 | `onError` | none | Called with the `ERR` code and a masked number after a failed send |
 
@@ -244,13 +244,26 @@ Numbers: 8-digit Kuwait local numbers, `+965`, `00965`, Arabic and Persian digit
 | Bad or missing signature, stale timestamp (older than 5 minutes), unknown key | 401 |
 | Sent, or kwtSMS answered with an `ERR` code (logged, no retry storm), or the answer timed out | 200 |
 | Skipped: other event type, Clerk `delivered_by_clerk: true`, Neon `delivery_preference` not `sms`, duplicate event id, refused number, cooldown or cap | 200 |
-| Nothing was sent (DNS or connect error, Neon keys unreachable) | 503, so the provider retries |
+| Nothing was sent (DNS or connect error, Neon keys unreachable, your `store` failed) | 503, so the provider retries |
 
 A provider retry never sends twice: the event id (`svix-id`, `X-Neon-Event-Id`) is claimed in the store first.
 
 ## Serverless and several instances
 
-The default store is in memory, so dedupe, cooldown and the hourly cap are per instance. On serverless (Vercel, Workers) or more than one server, pass a shared `store` (KV, Redis). The counter is read then written, so under heavy parallel load the cap is approximate.
+The default store is in memory, so dedupe, cooldown and the hourly cap are per instance. On serverless (Vercel, Workers) or more than one server, pass a shared `store`.
+
+Give the store an `add(key, ttlSeconds)` that takes the key in one atomic step and answers `false` when the key exists. Then parallel requests on several servers cannot pass the limits. With Redis (`redis` package):
+
+```ts
+store: {
+  get: async (key) => (await redis.get(key)) ?? undefined,
+  set: async (key, value, ttlSeconds) => void (await redis.set(key, value, { EX: ttlSeconds })),
+  delete: async (key) => void (await redis.del(key)),
+  add: async (key, ttlSeconds) => (await redis.set(key, "1", { EX: ttlSeconds, NX: true })) === "OK",
+}
+```
+
+A store without `add` (for example Cloudflare KV) still works, but the limits are approximate when requests come at the same time to different servers.
 
 ## Logs
 

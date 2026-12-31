@@ -1,8 +1,5 @@
 /*
 FILE:      tests/helpers.ts
-CREATED:   2026-11-16 01:52 +03
-TASK:      int-clerk int-neon
-AUTHOR:    M Alhassoun
 WHAT:      Test helpers: fake SMS client, Svix signing, Ed25519 signing for Neon fixtures, console spies.
 WHY:       No network and no credentials in any test; every signature is made here with keys generated per run.
 */

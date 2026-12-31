@@ -1,9 +1,6 @@
-// 2026-11-26 16:36 +03: Zitadel handler tests, Boss 2231, job 136
+// Zitadel handler tests
 /*
 FILE:      tests/zitadel.test.ts
-CREATED:   2026-11-26 16:36 +03
-TASK:      job 136 (Zitadel HTTP SMS provider)
-AUTHOR:    M Alhassoun
 WHAT:      Zitadel handler tests: ZITADEL-Signature verification (two vectors made by Zitadel's own Go code from
            pkg/actions/signing.go), the payload from user_phone.go, reply statuses, no code in logs.
 WHY:       A forged or stale post must never send an SMS. No network: the kwtSMS client is a fake.

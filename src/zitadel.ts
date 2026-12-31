@@ -1,9 +1,6 @@
-// 2026-11-26 16:36 +03: Zitadel HTTP SMS provider handler, Boss 2231, job 136
+// Zitadel HTTP SMS provider handler
 /*
 FILE:      src/zitadel.ts
-CREATED:   2026-11-26 16:36 +03
-TASK:      job 136 (Boss 2231: Zitadel)
-AUTHOR:    M Alhassoun
 WHAT:      Zitadel v4 "HTTP" SMS provider handler: Zitadel posts one JSON per SMS (recipient number and the rendered
            text), the handler verifies the ZITADEL-Signature header and sends the text through kwtSMS.
 WHY:       Zitadel orgs in Kuwait can send their codes from their own kwtSMS account and Sender ID. Zitadel sends the

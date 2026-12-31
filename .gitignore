@@ -1,4 +1,4 @@
-# 2026-11-16 01:50 +03: ignore list per Boss spec, task int-clerk int-neon
+# Ignored files
 node_modules
 dist
 .env*

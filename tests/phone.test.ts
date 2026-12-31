@@ -1,8 +1,5 @@
 /*
 FILE:      tests/phone.test.ts
-CREATED:   2026-11-16 01:52 +03
-TASK:      int-clerk int-neon
-AUTHOR:    M Alhassoun
 WHAT:      Conformance test for the copied phone normalization: same table as kwtsms-better-auth, run through the Clerk handler.
 WHY:       The two packages must treat the same input the same way; a drift in the copied files must fail here.
 */

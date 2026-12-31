@@ -1,8 +1,5 @@
 /*
 FILE:      examples/express.ts
-CREATED:   2026-11-16 01:52 +03
-TASK:      int-clerk int-neon
-AUTHOR:    M Alhassoun
 WHAT:      Express server with both webhooks behind toExpress().
 WHY:       Signatures cover the raw bytes, so the webhook routes use express.raw() and are mounted before any express.json().
 */

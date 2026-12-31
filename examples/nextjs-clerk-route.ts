@@ -1,8 +1,5 @@
 /*
 FILE:      examples/nextjs-clerk-route.ts
-CREATED:   2026-11-16 01:52 +03
-TASK:      int-clerk int-neon
-AUTHOR:    M Alhassoun
 WHAT:      Next.js App Router route handler for Clerk's sms.created webhook. Save as app/api/clerk-sms/route.ts.
 WHY:       Shows the whole setup: the handler is already (Request) => Response, so it is exported as POST.
 */

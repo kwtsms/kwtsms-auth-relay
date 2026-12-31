@@ -1,8 +1,5 @@
 /*
 FILE:      src/wso2.ts
-CREATED:   2026-11-16 22:00 +03
-TASK:      job 63, int-grafana (Boss Telegram 975: Twilio gap list, WSO2 and Authgear recipes)
-AUTHOR:    M Alhassoun
 WHAT:      WSO2 Identity Server (and Asgardeo) custom SMS provider handler: WSO2 posts the recipient and the finished
            SMS text, the handler sends it through kwtSMS and answers 200, or a non-2xx code so WSO2 reports the failure.
 WHY:       WSO2 fills {{mobile}} with the number as stored (often +965...), and kwtSMS refuses a "+" (ERR025), so the

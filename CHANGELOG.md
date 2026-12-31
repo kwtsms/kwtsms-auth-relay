@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-11
+
 - Zitadel: an HTTP SMS provider handler (`kwtsms-auth-relay/zitadel`) checks the `ZITADEL-Signature` header and sends Zitadel SMS codes through kwtSMS.
 - Casdoor: an HTTP body template for the Custom HTTP SMS provider that sends Casdoor SMS codes through kwtSMS directly (recipes/casdoor-body-template.json).
 - authentik: a webhook mapping for the Generic SMS provider (recipes/authentik-webhook-mapping.py).
@@ -9,6 +11,8 @@
 - WSO2 Identity Server and Asgardeo: a custom SMS provider handler (`kwtsms-auth-relay/wso2`) sends WSO2 SMS through kwtSMS.
 - Authgear: a Custom SMS Gateway script that sends Authgear SMS through kwtSMS directly (recipes/authgear-custom-sms.ts).
 - Okta: a Telephony Inline Hook handler (`kwtsms-auth-relay/okta`) sends Okta SMS sign-in codes through kwtSMS and answers Okta in its own format. Anything not delivered (test mode, voice calls, refused numbers, kwtSMS errors) is handed back so Okta sends the code itself.
+- Shared stores: an optional `add` makes the limits exact on several servers (README, "Serverless and several instances").
+- Bug fixes.
 
 ## [0.1.0] - 2026-11-16
 
